@@ -101,7 +101,7 @@ function requireAuth(req: express.Request, res: express.Response, next: express.
 
 app.post("/api/auth/login", (req, res) => {
   const configuredEmail = (process.env.AUTH_EMAIL || "").trim().toLowerCase();
-  const configuredPassword = process.env.AUTH_PASSWORD || "";
+  const configuredPassword = (process.env.AUTH_PASSWORD || "").trim();
 
   if (!configuredEmail || !configuredPassword) {
     return res.status(503).json({
@@ -111,7 +111,7 @@ app.post("/api/auth/login", (req, res) => {
   }
 
   const email = String(req.body?.email || "").trim().toLowerCase();
-  const password = String(req.body?.password || "");
+  const password = String(req.body?.password || "").trim();
 
   if (!email || !password) {
     return res.status(400).json({ success: false, error: "Email and password are required." });

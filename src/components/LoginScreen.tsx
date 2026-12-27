@@ -23,7 +23,8 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setError(null);
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
+    const trimmedPassword = password.trim();
+    if (!trimmedEmail || !trimmedPassword) {
       setError("Please enter both your email address and password.");
       return;
     }
@@ -33,7 +34,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmedEmail, password }),
+        body: JSON.stringify({ email: trimmedEmail, password: trimmedPassword }),
         credentials: "same-origin",
       });
 
