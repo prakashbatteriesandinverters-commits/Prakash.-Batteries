@@ -37,7 +37,20 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         credentials: "same-origin",
       });
 
-      const data = await res.json().catch(() => ({}));
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
+      if (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503) {
+        throw new Error(
+          data?.error ||
+            `Backend server not connected (HTTP ${res.status}). Use http://localhost:3001 locally, or deploy the Express backend and connect it.`
+        );
+      }
       if (!res.ok || !data?.success || !data?.token) {
         throw new Error(data?.error || "Invalid email or password.");
       }
