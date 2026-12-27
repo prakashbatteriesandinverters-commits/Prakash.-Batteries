@@ -258,6 +258,18 @@ const CounterSchema = new mongoose.Schema({
   seq: { type: Number, default: 0 },
 }, { strict: false });
 
+// Compressed OpenWA (Baileys) session snapshot stored in MongoDB so restarts/redeploys never lose WhatsApp login
+const OpenWaSessionBackupSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true, default: "default_baileys" },
+  engine: { type: String, default: "baileys" },
+  phone: String,
+  pushName: String,
+  fileCount: { type: Number, default: 0 },
+  sizeBytes: { type: Number, default: 0 },
+  payloadGzip: { type: Buffer, required: true },
+  updatedAt: { type: String, default: () => new Date().toISOString() },
+});
+
 // Export all models
 export const BusinessProfileModel = mongoose.model('BusinessProfile', BusinessProfileSchema);
 export const ProductModel = mongoose.model('Product', ProductSchema);
@@ -272,3 +284,4 @@ export const StockTransferModel = mongoose.model('StockTransfer', StockTransferS
 export const StockAdjustmentModel = mongoose.model('StockAdjustment', StockAdjustmentSchema);
 export const AuditLogModel = mongoose.model('AuditLog', AuditLogSchema);
 export const CounterModel = mongoose.model('Counter', CounterSchema);
+export const OpenWaSessionBackupModel = mongoose.model('OpenWaSessionBackup', OpenWaSessionBackupSchema);

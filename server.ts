@@ -7,6 +7,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import zlib from "zlib";
 import { spawn, ChildProcess } from "child_process";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
@@ -1220,11 +1221,177 @@ app.post("/api/db/sync", async (req, res) => {
 // OpenWA WhatsApp Gateway Integration & Supervisor
 // -----------------------------------------------------------------
 const OPENWA_URL = process.env.OPENWA_URL || "http://127.0.0.1:2785";
+const OPENWA_BACKUP_ID = "default_baileys";
+const OPENWA_MAX_BACKUP_BYTES = 12 * 1024 * 1024; // stay safely under MongoDB 16MB doc limit
 let openWaApiKeyCache: string | null = null;
 let openWaProcess: ChildProcess | null = null;
 let isStartingOpenWa = false;
 let lastOpenWaSpawnAttempt = 0;
 let lastSessionRecoverAttempt = 0;
+let lastOpenWaBackupAt = 0;
+let lastKnownWaConnected = false;
+let openWaBackupInFlight = false;
+
+function getOpenWaDataDir(): string {
+  return path.resolve(process.cwd(), "OpenWA", "data");
+}
+
+function collectFilesRecursively(dirPath: string, baseDir: string, out: Record<string, string>) {
+  if (!fs.existsSync(dirPath)) return;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      collectFilesRecursively(fullPath, baseDir, out);
+    } else if (entry.isFile()) {
+      const rel = path.relative(baseDir, fullPath).replace(/\\/g, "/");
+      out[rel] = fs.readFileSync(fullPath).toString("base64");
+    }
+  }
+}
+
+function hasBaileysCreds(dataDir: string): boolean {
+  const baileysDir = path.join(dataDir, "baileys");
+  if (!fs.existsSync(baileysDir)) return false;
+  const files: Record<string, string> = {};
+  collectFilesRecursively(baileysDir, baileysDir, files);
+  return Object.keys(files).some((rel) => rel.endsWith("creds.json"));
+}
+
+async function restoreOpenWaSessionFromDb(): Promise<boolean> {
+  if (mongoose.connection.readyState !== 1) return false;
+  if (process.env.DISABLE_OPENWA_AUTOSTART === "true") return false;
+
+  const dataDir = getOpenWaDataDir();
+  const forceRestore = process.env.FORCE_RESTORE_OPENWA_FROM_DB === "true";
+  const localExists = hasBaileysCreds(dataDir) && fs.existsSync(path.join(dataDir, "openwa.sqlite"));
+
+  if (localExists && !forceRestore) {
+    console.log("[OpenWA DB Sync] Local Baileys session already exists; skipping restore.");
+    return false;
+  }
+
+  try {
+    const backup = await models.OpenWaSessionBackupModel.findOne({ id: OPENWA_BACKUP_ID }).lean();
+    if (!backup || !backup.payloadGzip) {
+      console.log("[OpenWA DB Sync] No saved Baileys session snapshot found in MongoDB yet.");
+      return false;
+    }
+
+    const buf = Buffer.isBuffer(backup.payloadGzip)
+      ? backup.payloadGzip
+      : Buffer.from((backup.payloadGzip as any).buffer || backup.payloadGzip);
+    const jsonStr = zlib.gunzipSync(buf).toString("utf8");
+    const files: Record<string, string> = JSON.parse(jsonStr);
+
+    const entries = Object.entries(files);
+    if (entries.length === 0) return false;
+
+    fs.mkdirSync(dataDir, { recursive: true });
+    for (const [relPath, b64] of entries) {
+      // Prevent path traversal
+      const normalized = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, "");
+      const destPath = path.join(dataDir, normalized);
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.writeFileSync(destPath, Buffer.from(b64, "base64"));
+    }
+
+    // Clear cached API key so server reads the restored .api-key immediately
+    openWaApiKeyCache = null;
+    console.log(
+      `[OpenWA DB Sync] Restored ${entries.length} session file(s) from MongoDB Atlas (phone: ${backup.phone || "linked"}, updated: ${backup.updatedAt}).`
+    );
+    return true;
+  } catch (err: any) {
+    console.error("[OpenWA DB Sync] Failed to restore session from MongoDB:", err?.message || err);
+    return false;
+  }
+}
+
+async function backupOpenWaSessionToDb(meta?: { phone?: string | null; pushName?: string | null; force?: boolean }): Promise<boolean> {
+  if (mongoose.connection.readyState !== 1) return false;
+  if (openWaBackupInFlight) return false;
+
+  const now = Date.now();
+  if (!meta?.force && now - lastOpenWaBackupAt < 2 * 60 * 1000) {
+    return false;
+  }
+
+  const dataDir = getOpenWaDataDir();
+  if (!hasBaileysCreds(dataDir)) {
+    // Only back up valid Baileys auth state — never overwrite good cloud backup with empty state
+    return false;
+  }
+
+  openWaBackupInFlight = true;
+  try {
+    const files: Record<string, string> = {};
+
+    // Persist API key so main server and OpenWA stay paired after restart
+    const apiKeyFile = path.join(dataDir, ".api-key");
+    if (fs.existsSync(apiKeyFile)) {
+      files[".api-key"] = fs.readFileSync(apiKeyFile).toString("base64");
+    }
+
+    // Persist OpenWA SQLite DB (+ WAL/SHM if present)
+    for (const dbName of ["openwa.sqlite", "openwa.sqlite-wal", "openwa.sqlite-shm"]) {
+      const dbPath = path.join(dataDir, dbName);
+      if (fs.existsSync(dbPath)) {
+        files[dbName] = fs.readFileSync(dbPath).toString("base64");
+      }
+    }
+
+    // Persist all Baileys auth keys/credentials recursively
+    collectFilesRecursively(path.join(dataDir, "baileys"), dataDir, files);
+
+    const fileCount = Object.keys(files).length;
+    if (fileCount === 0) return false;
+
+    const payloadGzip = zlib.gzipSync(Buffer.from(JSON.stringify(files), "utf8"));
+    if (payloadGzip.length > OPENWA_MAX_BACKUP_BYTES) {
+      console.warn(`[OpenWA DB Sync] Snapshot too large (${payloadGzip.length} bytes), skipping backup.`);
+      return false;
+    }
+
+    await models.OpenWaSessionBackupModel.findOneAndUpdate(
+      { id: OPENWA_BACKUP_ID },
+      {
+        $set: {
+          id: OPENWA_BACKUP_ID,
+          engine: "baileys",
+          phone: meta?.phone || undefined,
+          pushName: meta?.pushName || undefined,
+          fileCount,
+          sizeBytes: payloadGzip.length,
+          payloadGzip,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      { upsert: true }
+    );
+
+    lastOpenWaBackupAt = now;
+    console.log(
+      `[OpenWA DB Sync] Saved ${fileCount} Baileys session file(s) to MongoDB Atlas (${Math.round(payloadGzip.length / 1024)} KB).`
+    );
+    return true;
+  } catch (err: any) {
+    console.error("[OpenWA DB Sync] Failed to back up session to MongoDB:", err?.message || err);
+    return false;
+  } finally {
+    openWaBackupInFlight = false;
+  }
+}
+
+async function deleteOpenWaSessionBackupFromDb() {
+  if (mongoose.connection.readyState !== 1) return;
+  try {
+    await models.OpenWaSessionBackupModel.deleteOne({ id: OPENWA_BACKUP_ID });
+    lastOpenWaBackupAt = 0;
+    console.log("[OpenWA DB Sync] Cleared saved session backup from MongoDB after explicit logout.");
+  } catch (err: any) {
+    console.warn("[OpenWA DB Sync] Could not clear session backup:", err?.message || err);
+  }
+}
 
 function getOpenWaApiKey(): string {
   if (process.env.OPENWA_API_KEY) return process.env.OPENWA_API_KEY;
@@ -1443,6 +1610,19 @@ app.get("/api/whatsapp/status", async (req, res) => {
     const isConnected = isOpenWaSessionConnected(session?.status);
     const isQrReady = session?.status === "qr_ready";
 
+    // Automatically snapshot Baileys session to MongoDB Atlas right after connecting & periodically
+    if (isConnected) {
+      const justConnected = !lastKnownWaConnected;
+      lastKnownWaConnected = true;
+      backupOpenWaSessionToDb({
+        phone: session?.phone || null,
+        pushName: session?.pushName || null,
+        force: justConnected,
+      }).catch(() => { });
+    } else {
+      lastKnownWaConnected = false;
+    }
+
     // Trigger session start in the background if idle, or recover once if failed
     if (session && (session.status === "created" || session.status === "disconnected")) {
       fetch(`${OPENWA_URL}/api/sessions/${session.id}/start`, {
@@ -1574,6 +1754,8 @@ app.post("/api/whatsapp/session/logout", async (req, res) => {
         headers: { "X-Api-Key": getOpenWaApiKey() },
       });
     }
+    lastKnownWaConnected = false;
+    await deleteOpenWaSessionBackupFromDb();
     res.json({ success: true, message: "Logged out WhatsApp successfully" });
   } catch (err: any) {
     console.error("Error logging out WhatsApp:", err);
@@ -1824,10 +2006,34 @@ async function startServer() {
     });
   }
 
+  // Restore last working Baileys session from MongoDB Atlas BEFORE booting OpenWA
+  await restoreOpenWaSessionFromDb();
+
   // Ensure OpenWA WhatsApp Gateway is running
   ensureOpenWaProcess().catch((err) => {
     console.warn("[OpenWA] Background initialization warning:", err?.message || err);
   });
+
+  // Periodically snapshot active Baileys session keys to MongoDB Atlas (every 3 minutes)
+  setInterval(() => {
+    if (lastKnownWaConnected) {
+      backupOpenWaSessionToDb().catch(() => { });
+    }
+  }, 3 * 60 * 1000);
+
+  // Save latest Baileys ratchet keys cleanly before Render/container shutdown
+  const handleGracefulShutdown = async (signal: string) => {
+    console.log(`[Shutdown] Received ${signal} — backing up WhatsApp session to MongoDB...`);
+    try {
+      await backupOpenWaSessionToDb({ force: true });
+    } catch (_) { }
+    if (openWaProcess && openWaProcess.exitCode === null) {
+      try { openWaProcess.kill("SIGTERM"); } catch (_) { }
+    }
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => { handleGracefulShutdown("SIGTERM"); });
+  process.on("SIGINT", () => { handleGracefulShutdown("SIGINT"); });
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server listening at http://localhost:${PORT}`);
