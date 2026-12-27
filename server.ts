@@ -1231,6 +1231,7 @@ let lastSessionRecoverAttempt = 0;
 let lastOpenWaBackupAt = 0;
 let lastKnownWaConnected = false;
 let openWaBackupInFlight = false;
+let lastOpenWaReason: string | null = null;
 
 function getOpenWaDataDir(): string {
   return path.resolve(process.cwd(), "OpenWA", "data");
@@ -1426,10 +1427,16 @@ async function checkOpenWaOnline(timeoutMs = 8000): Promise<boolean> {
 async function ensureOpenWaProcess(): Promise<boolean> {
   // Skip auto-spawn in cloud hosts (e.g. Render) or when OpenWA isn't installed
   if (process.env.DISABLE_OPENWA_AUTOSTART === "true") {
+    lastOpenWaReason = "DISABLE_OPENWA_AUTOSTART=true is set on the server. Remove it (or set false) and redeploy to enable Baileys.";
     return false;
   }
   const openWaDir = path.resolve(process.cwd(), "OpenWA");
-  if (!fs.existsSync(path.join(openWaDir, "node_modules")) || !fs.existsSync(path.join(openWaDir, "dist", "main.js"))) {
+  if (!fs.existsSync(path.join(openWaDir, "node_modules"))) {
+    lastOpenWaReason = "OpenWA dependencies are not installed on this server (missing OpenWA/node_modules). Update Render Build Command to install OpenWA.";
+    return false;
+  }
+  if (!fs.existsSync(path.join(openWaDir, "dist", "main.js"))) {
+    lastOpenWaReason = "OpenWA is not built on this server (missing OpenWA/dist/main.js). Update Render Build Command to run: npm --prefix OpenWA run build.";
     return false;
   }
   // Never spawn a second copy if a managed process is already running
@@ -1495,24 +1502,33 @@ async function ensureOpenWaProcess(): Promise<boolean> {
       if (msg.includes("OpenWA is running on") || msg.includes("Nest application successfully started")) {
         console.log(`[OpenWA] Gateway successfully started on ${OPENWA_URL}`);
         isStartingOpenWa = false;
+        lastOpenWaReason = null;
       }
     });
 
     openWaProcess.stderr?.on("data", (data) => {
       const msg = data.toString().trim();
       if (msg) {
-        console.error(`[OpenWA stderr] ${msg.slice(0, 500)}`);
+        const snippet = msg.slice(0, 500);
+        console.error(`[OpenWA stderr] ${snippet}`);
+        if (/error|exception|cannot find|eaddrinuse|enoent/i.test(snippet)) {
+          lastOpenWaReason = `OpenWA error: ${snippet.slice(0, 220)}`;
+        }
       }
     });
 
     openWaProcess.on("exit", (code) => {
       console.log(`[OpenWA] Gateway exited with code ${code}`);
+      if (code && code !== 0 && !lastOpenWaReason) {
+        lastOpenWaReason = `OpenWA process exited with code ${code}. Check Render server logs for details.`;
+      }
       openWaProcess = null;
       isStartingOpenWa = false;
     });
 
     openWaProcess.on("error", (err) => {
       console.error("[OpenWA] Gateway failed to spawn:", err);
+      lastOpenWaReason = `OpenWA failed to spawn: ${err.message}`;
       openWaProcess = null;
       isStartingOpenWa = false;
     });
@@ -1599,10 +1615,11 @@ app.get("/api/whatsapp/status", async (req, res) => {
         online: gatewayBusy,
         isConnected: false,
         isQrReady: false,
-        status: gatewayBusy ? "initializing" : "offline",
+        status: gatewayBusy ? "initializing" : (lastOpenWaReason ? "error" : "offline"),
+        error: gatewayBusy ? undefined : lastOpenWaReason || undefined,
         message: gatewayBusy
-          ? "WhatsApp Gateway is busy initializing..."
-          : "WhatsApp Gateway is starting up. Please wait...",
+          ? "WhatsApp Gateway (Baileys) is booting up..."
+          : lastOpenWaReason || "WhatsApp Gateway is starting up. Please wait...",
       });
     }
 

@@ -313,12 +313,12 @@ export default function WhatsAppManagerModal({
                       {isConnected
                         ? `Linked as: +${statusData?.phone || "Authenticated User"} ${statusData?.pushName ? `(${statusData.pushName})` : ""}`
                         : isFailed
-                        ? "The previous session stopped. Reconnecting automatically — or click Reconnect below."
+                        ? statusData?.error || statusData?.message || "The previous session stopped. Reconnecting automatically — or click Reconnect below."
                         : isInitializing
-                        ? "Restoring your WhatsApp Web browser session. Please wait a few seconds..."
+                        ? statusData?.message || "Restoring your WhatsApp session. Please wait a few seconds..."
                         : isOnline
                         ? "Scan the QR code below from your WhatsApp app on your phone"
-                        : "The background OpenWA engine is booting up on port 2785..."}
+                        : statusData?.error || statusData?.message || "The background OpenWA engine is booting up on port 2785..."}
                     </p>
                   </div>
                 </div>
