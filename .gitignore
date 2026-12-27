@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+build/
+dist/
+**/dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files & secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!OpenWA/.env.example
+*.api-key
+.api-key
+**/.api-key
+*.pem
+*.key
+*.pfx
+
+# Databases & WhatsApp session credentials
+*.sqlite
+*.sqlite3
+*.db
+OpenWA/data/
+OpenWA/media/
+OpenWA/uploads/
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Local data exports / backups containing customer PII
+dataset/
+
+# Tooling / OS / Logs
+.qodo/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

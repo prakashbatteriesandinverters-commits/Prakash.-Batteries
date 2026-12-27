@@ -1,0 +1,6 @@
+{
+  "name": "Billing & Inventory Platform",
+  "description": "An advanced, offline-first billing and inventory management platform featuring high-speed POS billing, real-time multi-warehouse stock tracking, vendor and purchase logs, GST tax accounting, and AI-driven forecasting and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
