@@ -29,7 +29,7 @@ app.use(express.json({ limit: "10mb" }));
 // Credentials come strictly from .env (AUTH_EMAIL, AUTH_PASSWORD, AUTH_SECRET)
 // -----------------------------------------------------------------
 const SESSION_COOKIE_NAME = "pbi_session";
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const runtimeFallbackSecret = crypto.randomBytes(32).toString("hex");
 
 function getAuthSecret(): string {

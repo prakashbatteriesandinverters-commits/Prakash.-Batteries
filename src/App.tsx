@@ -22,6 +22,7 @@ import {
   authFetch,
   clearAuthSession,
   getAuthToken,
+  getStoredUser,
   onUnauthorized
 } from "./utils/auth";
 
@@ -58,9 +59,20 @@ import {
 export default function App() {
   // ---------------------------------------------------------
   // Authentication State (Gates entire dashboard & API calls)
+  // Restores immediately from localStorage/sessionStorage so you
+  // don't have to sign in on every reload, while still validating
+  // the signed token in the background against /api/auth/me.
   // ---------------------------------------------------------
-  const [authChecking, setAuthChecking] = React.useState(true);
-  const [authUser, setAuthUser] = React.useState<AuthUser | null>(null);
+  const [authUser, setAuthUser] = React.useState<AuthUser | null>(() => {
+    const token = getAuthToken();
+    const stored = getStoredUser();
+    return token && stored ? stored : null;
+  });
+  const [authChecking, setAuthChecking] = React.useState(() => {
+    const token = getAuthToken();
+    const stored = getStoredUser();
+    return Boolean(token && !stored);
+  });
 
   React.useEffect(() => {
     const unsubscribe = onUnauthorized(() => {
@@ -81,21 +93,18 @@ export default function App() {
 
     authFetch("/api/auth/me")
       .then(async (res) => {
-        if (!res.ok) throw new Error("Unauthenticated");
-        const data = await res.json();
+        if (res.status === 401) {
+          // Invalid/expired token — authFetch already clears storage & notifies
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
         if (active && data?.authenticated && data?.user) {
           setAuthUser(data.user);
-        } else if (active) {
-          clearAuthSession();
-          setAuthUser(null);
         }
       })
       .catch(() => {
-        if (active) {
-          // If backend is unreachable, clear only on 401 (handled by authFetch);
-          // otherwise keep cached user strictly out until verified.
-          setAuthUser(null);
-        }
+        // Keep cached local session when offline or switching networks
       })
       .finally(() => {
         if (active) setAuthChecking(false);

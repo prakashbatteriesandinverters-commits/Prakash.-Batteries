@@ -5,7 +5,7 @@
 
 import React, { useState } from "react";
 import { Lock, Mail, Eye, EyeOff, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
-import { AuthUser, setAuthSession } from "../utils/auth";
+import { AuthUser, isRememberedLocally, setAuthSession } from "../utils/auth";
 
 interface LoginScreenProps {
   onLoginSuccess: (user: AuthUser) => void;
@@ -15,6 +15,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => isRememberedLocally());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +57,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         throw new Error(data?.error || "Invalid email or password.");
       }
 
-      setAuthSession(data.token, data.user);
+      setAuthSession(data.token, data.user, rememberMe);
       onLoginSuccess(data.user);
     } catch (err: any) {
       setError(err?.message || "Unable to sign in. Please verify your connection and try again.");
@@ -179,6 +180,16 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 </button>
               </div>
             </div>
+
+            <label className="flex items-center gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/30 cursor-pointer"
+              />
+              <span>Keep me signed in on this device (saved in local storage)</span>
+            </label>
 
             <button
               type="submit"

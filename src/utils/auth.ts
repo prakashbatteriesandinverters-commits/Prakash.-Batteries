@@ -5,6 +5,7 @@
 
 const TOKEN_STORAGE_KEY = "pbi_auth_token";
 const USER_STORAGE_KEY = "pbi_auth_user";
+const REMEMBER_STORAGE_KEY = "pbi_remember_me";
 
 export interface AuthUser {
   email: string;
@@ -27,7 +28,7 @@ function notifyUnauthorized() {
 
 export function getAuthToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -35,17 +36,28 @@ export function getAuthToken(): string | null {
 
 export function getStoredUser(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    const raw = localStorage.getItem(USER_STORAGE_KEY) || sessionStorage.getItem(USER_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   } catch {
     return null;
   }
 }
 
-export function setAuthSession(token: string, user: AuthUser) {
+export function isRememberedLocally(): boolean {
   try {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    return localStorage.getItem(REMEMBER_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function setAuthSession(token: string, user: AuthUser, remember = true) {
+  try {
+    clearAuthSession();
+    const target = remember ? localStorage : sessionStorage;
+    target.setItem(TOKEN_STORAGE_KEY, token);
+    target.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    localStorage.setItem(REMEMBER_STORAGE_KEY, remember ? "true" : "false");
   } catch {
     // ignore storage errors
   }
@@ -55,6 +67,8 @@ export function clearAuthSession() {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(USER_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
