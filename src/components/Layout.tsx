@@ -21,7 +21,9 @@ import {
   MessageCircle,
   AlertTriangle,
   Database,
-  LogOut
+  LogOut,
+  Menu,
+  X
 } from "lucide-react";
 
 interface LayoutProps {
@@ -67,6 +69,7 @@ export default function Layout({
     "Stock transfer request from Central Godown approved"
   ]);
   const [showNotifications, setShowNotifications] = React.useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -76,17 +79,34 @@ export default function Layout({
     { id: "accounting", label: "Accounting & Tax", icon: Receipt }
   ];
 
+  const handleNavSelect = (id: string) => {
+    setActiveTab(id);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="min-h-screen md:h-screen bg-[#f8fafc] text-slate-800 flex flex-col md:flex-row antialiased font-sans md:overflow-hidden print:overflow-visible print:h-auto print:block">
+    <div className="min-h-screen md:h-screen bg-[#f8fafc] text-slate-800 flex flex-col md:flex-row antialiased font-sans overflow-x-hidden md:overflow-hidden print:overflow-visible print:h-auto print:block">
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs md:hidden print:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
       
-      {/* Sidebar navigation - Locked on desktop */}
-      <aside className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 shrink-0 md:h-screen md:sticky md:top-0 print:hidden">
+      {/* Sidebar navigation - Slide-out drawer on mobile, locked on desktop */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] md:static md:w-64 md:max-w-none bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 shrink-0 h-full md:h-screen md:sticky md:top-0 transform transition-transform duration-200 ease-out print:hidden ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
+      >
         
         {/* Brand Header */}
-        <div className="h-20 px-5 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="h-16 md:h-20 px-5 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             {/* Custom SVG Logo matching the uploaded image */}
-            <svg viewBox="0 0 140 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-[3.25rem] h-auto mr-2 text-white shrink-0">
+            <svg viewBox="0 0 140 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-[3rem] md:w-[3.25rem] h-auto mr-1 text-white shrink-0">
               <mask id="pbi-mask">
                 <rect x="0" y="0" width="140" height="100" fill="white" />
                 <path d="M 42 54 L 53 54 C 57 54, 58 56, 58 61 C 58 66, 57 68, 53 68 L 48 68 L 48 82 L 42 82 Z" fill="black" />
@@ -120,6 +140,13 @@ export default function Layout({
               </span>
             </div>
           </div>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 cursor-pointer"
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
         </div>
  
         {/* Navigation links */}
@@ -131,7 +158,7 @@ export default function Layout({
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavSelect(item.id)}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 relative cursor-pointer ${
                   isActive
                     ? "bg-blue-600 text-white shadow-lg shadow-blue-600/15"
@@ -177,27 +204,34 @@ export default function Layout({
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden md:h-screen print:overflow-visible print:h-auto print:block">
         
         {/* Top Navbar */}
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-6 shrink-0 shadow-sm z-10 print:hidden">
+        <header className="h-16 md:h-20 bg-white border-b border-slate-200 flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 shrink-0 shadow-sm z-10 print:hidden">
           
           {/* Page breadcrumb / Active state */}
-          <div className="flex items-center space-x-3">
-            <h2 className="text-lg font-bold text-slate-800 tracking-tight capitalize">
+          <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="md:hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0 cursor-pointer"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={18} />
+            </button>
+            <h2 className="text-sm sm:text-base md:text-lg font-bold text-slate-800 tracking-tight capitalize truncate">
               {menuItems.find((item) => item.id === activeTab)?.label || (activeTab === "settings" ? "Store Settings" : "Platform")}
             </h2>
-            <div className="h-4 w-[1px] bg-slate-200" />
-            <div className="bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full text-[11px] font-semibold text-blue-800 flex items-center space-x-1.5">
+            <div className="hidden lg:block h-4 w-[1px] bg-slate-200" />
+            <div className="hidden lg:flex bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full text-[11px] font-semibold text-blue-800 items-center space-x-1.5 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
               <span>System Administrator</span>
             </div>
           </div>
  
           {/* Status tools */}
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-1.5 sm:space-x-2.5 md:space-x-3 shrink-0">
             
             {/* WhatsApp Gateway Quick Status */}
             <button
               onClick={onOpenWhatsAppManager}
-              className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-sm cursor-pointer border ${
+              className={`flex items-center space-x-1.5 sm:space-x-2 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-sm cursor-pointer border ${
                 whatsappStatus?.isConnected
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
                   : whatsappStatus?.online
@@ -207,14 +241,14 @@ export default function Layout({
               title="Click to manage WhatsApp device connection & invoices"
             >
               <MessageCircle size={15} className={whatsappStatus?.isConnected ? "text-emerald-600" : "text-emerald-700"} />
-              <span className="hidden sm:inline">
+              <span className="hidden md:inline">
                 {whatsappStatus?.isConnected
                   ? `WhatsApp Linked${whatsappStatus.phone ? ` (+${whatsappStatus.phone})` : ""}`
                   : whatsappStatus?.online
                   ? "WhatsApp: Scan QR"
                   : "WhatsApp Gateway"}
               </span>
-              <span className="sm:hidden">WhatsApp</span>
+              <span className="hidden sm:inline md:hidden">WA</span>
               <span
                 className={`w-2 h-2 rounded-full ${
                   whatsappStatus?.isConnected
@@ -260,7 +294,7 @@ export default function Layout({
 
               return (
                 <div
-                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium font-mono ${badgeClass}`}
+                  className={`flex items-center space-x-1.5 px-2 sm:px-3 py-1.5 rounded-full text-xs font-medium font-mono ${badgeClass}`}
                   title={title}
                 >
                   {isDisconnected ? (
@@ -270,7 +304,7 @@ export default function Layout({
                   ) : (
                     <Wifi size={14} className={isPending ? "text-amber-500 animate-pulse" : "text-blue-500"} />
                   )}
-                  <span>{label}</span>
+                  <span className="hidden lg:inline">{label}</span>
                 </div>
               );
             })()}
@@ -279,9 +313,9 @@ export default function Layout({
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center border border-slate-200 text-slate-600 relative transition-all cursor-pointer"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full hover:bg-slate-100 flex items-center justify-center border border-slate-200 text-slate-600 relative transition-all cursor-pointer"
               >
-                <Bell size={18} />
+                <Bell size={17} />
                 {notifications.length > 0 && (
                   <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white" />
                 )}
@@ -289,7 +323,7 @@ export default function Layout({
  
               {/* Notification dropdown card */}
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl py-3 px-2 z-50 animate-in fade-in slide-in-from-top-3 duration-200">
+                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-80 max-w-sm bg-white border border-slate-200 rounded-2xl shadow-xl py-3 px-2 z-50 animate-in fade-in slide-in-from-top-3 duration-200">
                   <div className="flex items-center justify-between px-3 pb-2 border-b border-slate-100 mb-2">
                     <span className="font-bold text-xs text-slate-800">Operational Alerts</span>
                     <button
@@ -323,7 +357,7 @@ export default function Layout({
             {/* Store Settings Button */}
             <button
               onClick={() => setActiveTab(activeTab === "settings" ? "dashboard" : "settings")}
-              className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
                 activeTab === "settings"
                   ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20"
                   : "bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-800"
@@ -331,7 +365,7 @@ export default function Layout({
               title="Store Settings"
               aria-label="Store Settings"
             >
-              <Settings size={18} />
+              <Settings size={17} />
             </button>
  
           </div>
@@ -339,7 +373,7 @@ export default function Layout({
 
         {/* DB / Sync Warning Banner */}
         {(dbWarning || dbStatus?.mode === "disconnected" || dbStatus?.mode === "local" || syncState === "error") && (
-          <div className="print:hidden px-6 pt-3 shrink-0">
+          <div className="print:hidden px-3 sm:px-4 md:px-6 pt-3 shrink-0">
             <div
               className={`flex items-start justify-between gap-3 px-4 py-2.5 rounded-xl text-xs border ${
                 dbStatus?.mode === "disconnected" || syncState === "error"
@@ -369,7 +403,7 @@ export default function Layout({
         )}
 
         {/* Active Tab View Frame */}
-        <main className="flex-1 overflow-y-auto p-6 relative print:p-0 print:overflow-visible print:block">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-6 relative print:p-0 print:overflow-visible print:block">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 4 }}

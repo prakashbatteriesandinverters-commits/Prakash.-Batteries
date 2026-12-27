@@ -1394,19 +1394,50 @@ async function deleteOpenWaSessionBackupFromDb() {
   }
 }
 
-function getOpenWaApiKey(): string {
-  if (process.env.OPENWA_API_KEY) return process.env.OPENWA_API_KEY;
-  if (openWaApiKeyCache) return openWaApiKeyCache;
+function getOpenWaApiKey(forceRefresh = false): string {
+  if (process.env.OPENWA_API_KEY) return process.env.OPENWA_API_KEY.trim();
+  if (openWaApiKeyCache && !forceRefresh) return openWaApiKeyCache;
   try {
-    const keyPath = path.resolve(process.cwd(), "OpenWA", "data", ".api-key");
+    const dataDir = getOpenWaDataDir();
+    const keyPath = path.join(dataDir, ".api-key");
     if (fs.existsSync(keyPath)) {
-      openWaApiKeyCache = fs.readFileSync(keyPath, "utf-8").trim();
-      return openWaApiKeyCache;
+      const val = fs.readFileSync(keyPath, "utf-8").trim();
+      if (val) {
+        openWaApiKeyCache = val;
+        return val;
+      }
+    }
+    // Check OpenWA .env.generated for API_MASTER_KEY if present
+    const envGenPath = path.join(dataDir, ".env.generated");
+    if (fs.existsSync(envGenPath)) {
+      const raw = fs.readFileSync(envGenPath, "utf-8");
+      const m = raw.match(/^API_MASTER_KEY=(.+)$/m);
+      if (m && m[1]?.trim()) {
+        openWaApiKeyCache = m[1].trim().replace(/^["']|["']$/g, "");
+        return openWaApiKeyCache;
+      }
     }
   } catch (err) {
     console.warn("Could not read OpenWA API key from file:", err);
   }
   return "";
+}
+
+function ensureManagedOpenWaApiKey(): string {
+  const existing = getOpenWaApiKey(true);
+  if (existing) return existing;
+  // Derive a strong deterministic key so server.ts and OpenWA ALWAYS share the exact same API key
+  const seed = process.env.AUTH_SECRET || process.env.MONGODB_URI || crypto.randomBytes(32).toString("hex");
+  const generated = crypto.createHash("sha256").update(`${seed}:openwa-master`).digest("hex");
+  try {
+    const dataDir = getOpenWaDataDir();
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(path.join(dataDir, ".api-key"), generated, "utf-8");
+  } catch (err) {
+    console.warn("Could not write OpenWA .api-key:", err);
+  }
+  openWaApiKeyCache = generated;
+  return generated;
 }
 
 async function checkOpenWaOnline(timeoutMs = 8000): Promise<boolean> {
@@ -1486,9 +1517,8 @@ async function ensureOpenWaProcess(): Promise<boolean> {
     if (openWaEngine) {
       openWaEnv.ENGINE_TYPE = openWaEngine;
     }
-    if (process.env.OPENWA_API_KEY) {
-      openWaEnv.API_MASTER_KEY = process.env.OPENWA_API_KEY;
-    }
+    // Always guarantee OpenWA and server.ts share the exact same API_MASTER_KEY
+    openWaEnv.API_MASTER_KEY = ensureManagedOpenWaApiKey();
 
     openWaProcess = spawn(process.execPath, ["dist/main.js"], {
       cwd: openWaDir,
@@ -1542,11 +1572,21 @@ async function ensureOpenWaProcess(): Promise<boolean> {
 }
 
 async function getOrCreateOpenWaSession() {
-  const apiKey = getOpenWaApiKey();
-  const res = await fetch(`${OPENWA_URL}/api/sessions`, {
+  let apiKey = getOpenWaApiKey();
+  let res = await fetch(`${OPENWA_URL}/api/sessions`, {
     headers: { "X-Api-Key": apiKey },
     signal: AbortSignal.timeout(8000),
   });
+
+  // If OpenWA rotated or regenerated .api-key on startup, re-read once and retry
+  if (res.status === 401) {
+    openWaApiKeyCache = null;
+    apiKey = getOpenWaApiKey(true);
+    res = await fetch(`${OPENWA_URL}/api/sessions`, {
+      headers: { "X-Api-Key": apiKey },
+      signal: AbortSignal.timeout(8000),
+    });
+  }
 
   if (!res.ok) {
     throw new Error(`OpenWA API error: ${res.statusText} (${res.status})`);

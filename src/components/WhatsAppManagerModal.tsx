@@ -182,29 +182,29 @@ export default function WhatsAppManagerModal({
   const isInitializing = statusData?.status === "initializing" || statusData?.status === "starting";
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-2xl w-full border border-slate-100 overflow-hidden flex flex-col max-h-[92dvh]">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 p-6 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20 shadow-inner">
-              <MessageCircle size={26} />
+        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 p-4 sm:p-6 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20 shadow-inner shrink-0">
+              <MessageCircle size={22} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-black tracking-tight">OpenWA WhatsApp Gateway</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 uppercase tracking-wider text-white">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-lg font-black tracking-tight truncate">OpenWA WhatsApp Gateway</h3>
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 uppercase tracking-wider text-white shrink-0">
                   v0.13 Production
                 </span>
               </div>
-              <p className="text-xs text-emerald-100 font-medium">
+              <p className="text-[11px] sm:text-xs text-emerald-100 font-medium truncate">
                 Instant Automated Invoicing & Customer Messaging
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => refreshStatus(true)}
               disabled={loading}
@@ -216,6 +216,7 @@ export default function WhatsAppManagerModal({
             <button
               onClick={onClose}
               className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer"
+              aria-label="Close WhatsApp modal"
             >
               <X size={18} />
             </button>
@@ -223,16 +224,16 @@ export default function WhatsAppManagerModal({
         </div>
 
         {/* Tab navigation */}
-        <div className="flex border-b border-slate-100 px-6 bg-slate-50/70 text-xs font-bold text-slate-500 shrink-0">
+        <div className="flex border-b border-slate-100 px-2 sm:px-6 bg-slate-50/70 text-xs font-bold text-slate-500 shrink-0 overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => setActiveTab("connection")}
-            className={`py-3.5 px-4 flex items-center gap-2 border-b-2 font-semibold transition-all cursor-pointer ${
+            className={`py-3 px-3 sm:py-3.5 sm:px-4 flex items-center gap-1.5 sm:gap-2 border-b-2 font-semibold transition-all cursor-pointer shrink-0 ${
               activeTab === "connection"
                 ? "border-emerald-600 text-emerald-700 bg-white"
                 : "border-transparent hover:text-slate-800"
             }`}
           >
-            <Smartphone size={16} />
+            <Smartphone size={15} />
             Device Connection
             {isConnected ? (
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -243,31 +244,31 @@ export default function WhatsAppManagerModal({
 
           <button
             onClick={() => setActiveTab("test")}
-            className={`py-3.5 px-4 flex items-center gap-2 border-b-2 font-semibold transition-all cursor-pointer ${
+            className={`py-3 px-3 sm:py-3.5 sm:px-4 flex items-center gap-1.5 sm:gap-2 border-b-2 font-semibold transition-all cursor-pointer shrink-0 ${
               activeTab === "test"
                 ? "border-emerald-600 text-emerald-700 bg-white"
                 : "border-transparent hover:text-slate-800"
             }`}
           >
-            <Send size={16} />
+            <Send size={15} />
             Test Message
           </button>
 
           <button
             onClick={() => setActiveTab("template")}
-            className={`py-3.5 px-4 flex items-center gap-2 border-b-2 font-semibold transition-all cursor-pointer ${
+            className={`py-3 px-3 sm:py-3.5 sm:px-4 flex items-center gap-1.5 sm:gap-2 border-b-2 font-semibold transition-all cursor-pointer shrink-0 ${
               activeTab === "template"
                 ? "border-emerald-600 text-emerald-700 bg-white"
                 : "border-transparent hover:text-slate-800"
             }`}
           >
-            <Settings2 size={16} />
+            <Settings2 size={15} />
             Invoice Template & Auto-Send
           </button>
         </div>
 
         {/* Content Area */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1">
           
           {/* TAB 1: DEVICE CONNECTION */}
           {activeTab === "connection" && (
@@ -337,7 +338,7 @@ export default function WhatsAppManagerModal({
 
               {/* QR Code Section or Connected State */}
               {isConnected ? (
-                <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
+                <div className="p-5 sm:p-8 text-center bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
                   <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
                     <ShieldCheck size={32} />
                   </div>
@@ -349,17 +350,17 @@ export default function WhatsAppManagerModal({
                       Whenever you generate an invoice in POS Billing, it can automatically dispatch an official PDF invoice directly to the customer's phone!
                     </p>
                   </div>
-                  <div className="flex items-center justify-center gap-3 pt-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 pt-2">
                     <button
                       onClick={() => setActiveTab("test")}
-                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Send size={14} />
                       Send Test WhatsApp Message
                     </button>
                     <button
                       onClick={() => setActiveTab("template")}
-                      className="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+                      className="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Settings2 size={14} />
                       Configure Invoice Message
@@ -367,17 +368,17 @@ export default function WhatsAppManagerModal({
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-center">
                   
                   {/* QR Box */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center text-center min-h-[300px]">
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center text-center min-h-[240px] sm:min-h-[300px]">
                     {qrCode ? (
                       <div className="space-y-3">
                         <div className="p-2 bg-white rounded-2xl border border-slate-200 shadow-lg inline-block">
                           <img
                             src={qrCode}
                             alt="WhatsApp Scan QR"
-                            className="w-56 h-56 rounded-xl object-contain"
+                            className="w-48 h-48 sm:w-56 sm:h-56 rounded-xl object-contain"
                           />
                         </div>
                         <p className="text-[11px] font-bold text-slate-500 flex items-center justify-center gap-1.5">
