@@ -22,7 +22,34 @@ dotenv.config();
 const PORT = Number(process.env.PORT) || 3001;
 const app = express();
 
+// Trust reverse proxy headers (Render / Railway / Cloudflare) for HTTPS cookies & client IPs
+app.set("trust proxy", 1);
+
+// Optional CORS for cross-origin frontends (e.g. Cloudflare Pages calling Render backend)
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowedList = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (origin && (allowedList.includes("*") || allowedList.includes(origin))) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(204);
+    }
+  }
+  next();
+});
+
 app.use(express.json({ limit: "10mb" }));
+
+// Public lightweight health check for Render / uptime monitors
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, status: "healthy" });
+});
 
 // -----------------------------------------------------------------
 // Authentication (HMAC-SHA256 Signed Tokens + Timing-Safe Compare)
@@ -160,7 +187,7 @@ app.post("/api/auth/logout", (_req, res) => {
 
 // Require valid login session for ALL other /api/* endpoints
 app.use("/api", (req, res, next) => {
-  if (req.path.startsWith("/auth/")) return next();
+  if (req.path === "/health" || req.path.startsWith("/auth/")) return next();
   return requireAuth(req, res, next);
 });
 
@@ -1230,6 +1257,14 @@ async function checkOpenWaOnline(timeoutMs = 8000): Promise<boolean> {
 }
 
 async function ensureOpenWaProcess(): Promise<boolean> {
+  // Skip auto-spawn in cloud hosts (e.g. Render) or when OpenWA isn't installed
+  if (process.env.DISABLE_OPENWA_AUTOSTART === "true") {
+    return false;
+  }
+  const openWaDir = path.resolve(process.cwd(), "OpenWA");
+  if (!fs.existsSync(path.join(openWaDir, "node_modules")) || !fs.existsSync(path.join(openWaDir, "dist", "main.js"))) {
+    return false;
+  }
   // Never spawn a second copy if a managed process is already running
   if (openWaProcess && openWaProcess.exitCode === null && !openWaProcess.killed) {
     return true;
@@ -1251,7 +1286,6 @@ async function ensureOpenWaProcess(): Promise<boolean> {
 
   console.log(`[OpenWA] Auto-starting WhatsApp Gateway on port ${process.env.OPENWA_PORT || "2785"}...`);
   try {
-    const openWaDir = path.resolve(process.cwd(), "OpenWA");
     const openWaPort = process.env.OPENWA_PORT || "2785";
     openWaProcess = spawn(process.execPath, ["dist/main.js"], {
       cwd: openWaDir,
