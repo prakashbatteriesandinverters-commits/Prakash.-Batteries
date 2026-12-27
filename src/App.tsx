@@ -15,7 +15,15 @@ import StoreSettings from "./components/StoreSettings";
 import JarvisChat from "./components/JarvisChat";
 import AutoWhatsAppSender from './components/AutoWhatsAppSender';
 import WhatsAppManagerModal from './components/WhatsAppManagerModal';
+import LoginScreen from "./components/LoginScreen";
 import { getWhatsAppStatus, WhatsAppStatusResponse } from "./utils/whatsapp";
+import {
+  AuthUser,
+  authFetch,
+  clearAuthSession,
+  getAuthToken,
+  onUnauthorized
+} from "./utils/auth";
 
 import {
   Product,
@@ -49,6 +57,68 @@ import {
 
 export default function App() {
   // ---------------------------------------------------------
+  // Authentication State (Gates entire dashboard & API calls)
+  // ---------------------------------------------------------
+  const [authChecking, setAuthChecking] = React.useState(true);
+  const [authUser, setAuthUser] = React.useState<AuthUser | null>(null);
+
+  React.useEffect(() => {
+    const unsubscribe = onUnauthorized(() => {
+      setAuthUser(null);
+      setDbLoading(true);
+      dbLoadSucceededRef.current = false;
+    });
+    return unsubscribe;
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const token = getAuthToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+
+    authFetch("/api/auth/me")
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Unauthenticated");
+        const data = await res.json();
+        if (active && data?.authenticated && data?.user) {
+          setAuthUser(data.user);
+        } else if (active) {
+          clearAuthSession();
+          setAuthUser(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          // If backend is unreachable, clear only on 401 (handled by authFetch);
+          // otherwise keep cached user strictly out until verified.
+          setAuthUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch (_) {}
+    clearAuthSession();
+    setAuthUser(null);
+    setWhatsappStatus(null);
+    setIsWhatsAppModalOpen(false);
+    setDbLoading(true);
+    dbLoadSucceededRef.current = false;
+  };
+
+  // ---------------------------------------------------------
   // Local-First State Initializers (localStorage Persistence)
   // ---------------------------------------------------------
   const [activeTab, setActiveTab] = React.useState<string>("dashboard");
@@ -58,8 +128,9 @@ export default function App() {
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatusResponse | null>(null);
 
-  // Monitor WhatsApp Gateway connection state
+  // Monitor WhatsApp Gateway connection state (only when signed in)
   React.useEffect(() => {
+    if (!authUser) return;
     let isMounted = true;
     const checkStatus = async () => {
       try {
@@ -74,7 +145,7 @@ export default function App() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [authUser]);
 
 
   // Core Data Lists
@@ -106,9 +177,10 @@ export default function App() {
   const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
 
   // ---------------------------------------------------------
-  // Fetch from MongoDB on Load
+  // Fetch from MongoDB on Load (only when authenticated)
   // ---------------------------------------------------------
   React.useEffect(() => {
+    if (!authUser) return;
     const loadLocal = (key: string, initial: any) => {
       const val = localStorage.getItem(key);
       return val ? JSON.parse(val) : initial;
@@ -249,7 +321,7 @@ export default function App() {
         const remaining: any[] = [];
         for (const reqBody of queue) {
           try {
-            const r = await fetch("/api/db/delete", {
+            const r = await authFetch("/api/db/delete", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(reqBody),
@@ -269,14 +341,14 @@ export default function App() {
 
     const hydrateFromServer = () => {
       // Fetch live DB status first/alongside load
-      fetch('/api/db/status')
+      authFetch('/api/db/status')
         .then(r => r.json())
         .then(status => setDbStatus(status))
         .catch(() => setDbStatus({ connected: false, mode: "disconnected", lastError: "Backend unreachable" }));
 
       const hasLocalUnsynced = localStorage.getItem("pbi_has_unsynced_changes") === "true";
 
-      fetch('/api/db/load')
+      authFetch('/api/db/load')
         .then(async res => {
           const body = await res.json().catch(() => ({}));
           if (!res.ok) {
@@ -521,7 +593,7 @@ export default function App() {
     };
 
     hydrateFromServer();
-  }, []);
+  }, [authUser]);
 
   // Helper to push pending payload to MongoDB (upsert-only, with explicit error checking)
   const pushSyncToDb = React.useCallback(async (payload: any, serialized: string) => {
@@ -529,7 +601,7 @@ export default function App() {
     syncInFlightRef.current = true;
     setSyncState("syncing");
     try {
-      const res = await fetch('/api/db/sync', {
+      const res = await authFetch('/api/db/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: serialized
@@ -560,10 +632,11 @@ export default function App() {
 
   // Poll /api/db/status and auto-retry pending syncs or reconnect after network switches
   React.useEffect(() => {
+    if (!authUser) return;
     let mounted = true;
     const checkDbAndRetry = async () => {
       try {
-        const res = await fetch('/api/db/status');
+        const res = await authFetch('/api/db/status');
         const status = await res.json();
         if (!mounted) return;
         setDbStatus(status);
@@ -578,7 +651,7 @@ export default function App() {
                 const remaining: any[] = [];
                 for (const reqBody of queue) {
                   try {
-                    const r = await fetch("/api/db/delete", {
+                    const r = await authFetch("/api/db/delete", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify(reqBody),
@@ -603,7 +676,7 @@ export default function App() {
             await pushSyncToDb(pendingPayloadRef.current, serialized);
           } else if (!dbLoadSucceededRef.current && !dbLoading) {
             // Re-run load if initial DB load failed while offline
-            const loadRes = await fetch('/api/db/load');
+            const loadRes = await authFetch('/api/db/load');
             if (loadRes.ok) {
               const hasUnsynced = localStorage.getItem("pbi_has_unsynced_changes") === "true";
               if (!hasUnsynced) {
@@ -626,7 +699,7 @@ export default function App() {
       clearInterval(interval);
       window.removeEventListener("online", checkDbAndRetry);
     };
-  }, [dbLoading, pushSyncToDb]);
+  }, [authUser, dbLoading, pushSyncToDb]);
 
   // ---------------------------------------------------------
   // Sync States on Change Effect (MongoDB - Upsert Only, Only When Changed)
@@ -751,7 +824,7 @@ export default function App() {
     ];
     deleteRequests.forEach(async (reqBody) => {
       try {
-        const res = await fetch("/api/db/delete", {
+        const res = await authFetch("/api/db/delete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(reqBody)
@@ -782,7 +855,7 @@ export default function App() {
     });
 
     try {
-      const res = await fetch("/api/invoices/create", {
+      const res = await authFetch("/api/invoices/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newInv)
@@ -800,7 +873,7 @@ export default function App() {
         // Protect against an un-restarted backend returning legacy formats (e.g. INV000A51) or jumped counters
         if (!serverHasValidFormat && clientHasValidFormat) {
           finalInv = { ...data.invoice, invoiceNo: clientNo };
-          fetch("/api/invoices/update", {
+          authFetch("/api/invoices/update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(finalInv)
@@ -810,7 +883,7 @@ export default function App() {
           const cSeq = parseInt(clientNo.match(/(\d+)$/)?.[1] || "0", 10);
           if (cSeq > 0 && sSeq > cSeq && !invoices.some(i => i.invoiceNo === clientNo)) {
             finalInv = { ...data.invoice, invoiceNo: clientNo };
-            fetch("/api/invoices/update", {
+            authFetch("/api/invoices/update", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(finalInv)
@@ -864,7 +937,7 @@ export default function App() {
   const handleUpdateInvoice = async (updatedInv: Invoice) => {
     let finalInv = { ...updatedInv };
     try {
-      const res = await fetch("/api/invoices/update", {
+      const res = await authFetch("/api/invoices/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedInv)
@@ -1077,6 +1150,28 @@ export default function App() {
   };
 
   // ---------------------------------------------------------
+  // ---------------------------------------------------------
+  // Auth Gate: never render dashboard or data before sign-in
+  // ---------------------------------------------------------
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-300 text-sm font-medium">
+        Checking session...
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <LoginScreen
+        onLoginSuccess={(user) => {
+          setDbLoading(true);
+          setAuthUser(user);
+        }}
+      />
+    );
+  }
+
   // Render Tab router
   // ---------------------------------------------------------
   return (
@@ -1092,6 +1187,8 @@ export default function App() {
       syncError={syncError}
       dbWarning={dbWarning}
       onDismissWarning={() => setDbWarning(null)}
+      userEmail={authUser.email}
+      onLogout={handleLogout}
     >
       {activeTab === "dashboard" && (
         <Dashboard

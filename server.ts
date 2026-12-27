@@ -6,6 +6,7 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import { spawn, ChildProcess } from "child_process";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
@@ -22,6 +23,146 @@ const PORT = Number(process.env.PORT) || 3001;
 const app = express();
 
 app.use(express.json({ limit: "10mb" }));
+
+// -----------------------------------------------------------------
+// Authentication (HMAC-SHA256 Signed Tokens + Timing-Safe Compare)
+// Credentials come strictly from .env (AUTH_EMAIL, AUTH_PASSWORD, AUTH_SECRET)
+// -----------------------------------------------------------------
+const SESSION_COOKIE_NAME = "pbi_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const runtimeFallbackSecret = crypto.randomBytes(32).toString("hex");
+
+function getAuthSecret(): string {
+  return process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16
+    ? process.env.AUTH_SECRET
+    : runtimeFallbackSecret;
+}
+
+function sha256Buffer(value: string): Buffer {
+  return crypto.createHash("sha256").update(value, "utf8").digest();
+}
+
+function safeEqual(a: string, b: string): boolean {
+  return crypto.timingSafeEqual(sha256Buffer(a), sha256Buffer(b));
+}
+
+function signAuthToken(payload: { email: string; name: string; role: string }): string {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const body = Buffer.from(JSON.stringify({ ...payload, exp }), "utf8").toString("base64url");
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+
+function verifyAuthToken(token?: string | null): { email: string; name: string; role: string; exp: number } | null {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  if (!body || !sig) return null;
+  const expectedSig = crypto.createHmac("sha256", getAuthSecret()).update(body).digest("base64url");
+  if (!safeEqual(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!parsed || typeof parsed.email !== "string" || typeof parsed.exp !== "number") return null;
+    if (Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractTokenFromRequest(req: express.Request): string | null {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookieHeader = req.headers.cookie;
+  if (cookieHeader) {
+    for (const part of cookieHeader.split(";")) {
+      const [k, ...v] = part.trim().split("=");
+      if (k === SESSION_COOKIE_NAME) {
+        return decodeURIComponent(v.join("="));
+      }
+    }
+  }
+  return null;
+}
+
+function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const token = extractTokenFromRequest(req);
+  const session = verifyAuthToken(token);
+  if (!session) {
+    return res.status(401).json({ success: false, error: "Authentication required. Please sign in." });
+  }
+  (req as any).user = session;
+  next();
+}
+
+app.post("/api/auth/login", (req, res) => {
+  const configuredEmail = (process.env.AUTH_EMAIL || "").trim().toLowerCase();
+  const configuredPassword = process.env.AUTH_PASSWORD || "";
+
+  if (!configuredEmail || !configuredPassword) {
+    return res.status(503).json({
+      success: false,
+      error: "Server authentication is not configured. Set AUTH_EMAIL and AUTH_PASSWORD in environment variables.",
+    });
+  }
+
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+
+  if (!email || !password) {
+    return res.status(400).json({ success: false, error: "Email and password are required." });
+  }
+
+  const emailOk = safeEqual(email, configuredEmail);
+  const passOk = safeEqual(password, configuredPassword);
+
+  if (!emailOk || !passOk) {
+    return res.status(401).json({ success: false, error: "Invalid email or password." });
+  }
+
+  const user = {
+    email: configuredEmail,
+    name: "Prakash Battery Admin",
+    role: "Owner",
+  };
+  const token = signAuthToken(user);
+
+  res.cookie(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: SESSION_TTL_MS,
+    path: "/",
+  });
+
+  res.json({ success: true, token, user });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  const session = verifyAuthToken(extractTokenFromRequest(req));
+  if (!session) {
+    return res.status(401).json({ authenticated: false });
+  }
+  res.json({
+    authenticated: true,
+    user: { email: session.email, name: session.name, role: session.role },
+  });
+});
+
+app.post("/api/auth/logout", (_req, res) => {
+  res.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
+  res.json({ success: true });
+});
+
+// Require valid login session for ALL other /api/* endpoints
+app.use("/api", (req, res, next) => {
+  if (req.path.startsWith("/auth/")) return next();
+  return requireAuth(req, res, next);
+});
 
 // Initialize Gemini SDK lazily to prevent crashing on startup if key is missing
 const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY"

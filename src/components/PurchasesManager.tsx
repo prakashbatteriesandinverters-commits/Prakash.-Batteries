@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { authFetch } from "../utils/auth";
 import {
   ShoppingBag,
   Plus,
@@ -162,7 +163,7 @@ export default function PurchasesManager({
     // to Express `/api/ai/ocr` server endpoint.
     // If the user hasn't selected a real file, we parse a structured dummy invoice to showcase Gemini parsing.
     try {
-      const response = await fetch("/api/ai/ocr", {
+      const response = await authFetch("/api/ai/ocr", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

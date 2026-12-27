@@ -20,7 +20,8 @@ import {
   Users,
   MessageCircle,
   AlertTriangle,
-  Database
+  Database,
+  LogOut
 } from "lucide-react";
 
 interface LayoutProps {
@@ -40,6 +41,8 @@ interface LayoutProps {
   syncError?: string | null;
   dbWarning?: string | null;
   onDismissWarning?: () => void;
+  userEmail?: string;
+  onLogout?: () => void;
 }
 
 export default function Layout({
@@ -54,7 +57,9 @@ export default function Layout({
   syncState = "idle",
   syncError,
   dbWarning,
-  onDismissWarning
+  onDismissWarning,
+  userEmail,
+  onLogout
 }: LayoutProps) {
   const [notifications, setNotifications] = React.useState<string[]>([
     "Dolo-650 batch DL2604A expires in less than 18 months",
@@ -146,15 +151,25 @@ export default function Layout({
         </nav>
  
         {/* Footer info */}
-        <div className="p-4 border-t border-slate-800 text-xs text-slate-500">
-          <div className="flex items-center justify-between font-mono text-[10px] mb-1">
-            <span>Server URL:</span>
-            <span className="text-blue-400 truncate max-w-[120px]">Local-First</span>
-          </div>
+        <div className="p-4 border-t border-slate-800 text-xs text-slate-500 space-y-2.5">
+          {userEmail && (
+            <div className="text-[10px] text-slate-400 truncate font-mono" title={userEmail}>
+              {userEmail}
+            </div>
+          )}
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span>Platform Status:</span>
             <span className="text-blue-400">Stable</span>
           </div>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/90 text-slate-200 hover:text-white text-xs font-semibold transition-all cursor-pointer border border-slate-700 hover:border-rose-500"
+            >
+              <LogOut size={14} />
+              <span>Sign Out</span>
+            </button>
+          )}
         </div>
       </aside>
  

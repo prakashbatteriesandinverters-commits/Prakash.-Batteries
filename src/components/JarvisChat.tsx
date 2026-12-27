@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { authFetch } from "../utils/auth";
 import { motion, AnimatePresence } from "motion/react";
 import {
   MessageSquare,
@@ -93,7 +94,7 @@ How shall we expand your market presence today? I can:
     };
 
     try {
-      const response = await fetch("/api/ai/jarvis", {
+      const response = await authFetch("/api/ai/jarvis", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

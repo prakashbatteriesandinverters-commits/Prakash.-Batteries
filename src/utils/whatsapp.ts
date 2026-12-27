@@ -1,4 +1,5 @@
 import { Invoice, BusinessProfile } from "../types";
+import { authFetch } from "./auth";
 
 export interface WhatsAppStatusResponse {
   online: boolean;
@@ -63,7 +64,7 @@ export function formatInvoiceWhatsAppMessage(invoice: Invoice, businessProfile: 
  */
 export async function getWhatsAppStatus(): Promise<WhatsAppStatusResponse> {
   try {
-    const res = await fetch("/api/whatsapp/status");
+    const res = await authFetch("/api/whatsapp/status");
     if (!res.ok) {
       return { online: false, isConnected: false, isQrReady: false, status: "offline", error: res.statusText };
     }
@@ -78,7 +79,7 @@ export async function getWhatsAppStatus(): Promise<WhatsAppStatusResponse> {
  */
 export async function getWhatsAppQrCode(): Promise<{ qrCode: string | null; status: string; error?: string }> {
   try {
-    const res = await fetch("/api/whatsapp/qr");
+    const res = await authFetch("/api/whatsapp/qr");
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: res.statusText }));
       return { qrCode: null, status: "error", error: err.error || "Failed to fetch QR" };
@@ -94,7 +95,7 @@ export async function getWhatsAppQrCode(): Promise<{ qrCode: string | null; stat
  */
 export async function startWhatsAppSession(): Promise<{ success: boolean; session?: any; error?: string }> {
   try {
-    const res = await fetch("/api/whatsapp/session/start", { method: "POST" });
+    const res = await authFetch("/api/whatsapp/session/start", { method: "POST" });
     const data = await res.json();
     return { success: res.ok, session: data.session, error: data.error };
   } catch (err: any) {
@@ -107,7 +108,7 @@ export async function startWhatsAppSession(): Promise<{ success: boolean; sessio
  */
 export async function logoutWhatsAppSession(): Promise<{ success: boolean; error?: string }> {
   try {
-    const res = await fetch("/api/whatsapp/session/logout", { method: "POST" });
+    const res = await authFetch("/api/whatsapp/session/logout", { method: "POST" });
     const data = await res.json();
     return { success: res.ok, error: data.error };
   } catch (err: any) {
@@ -120,7 +121,7 @@ export async function logoutWhatsAppSession(): Promise<{ success: boolean; error
  */
 export async function sendTextMessageViaWhatsApp(phone: string, message: string): Promise<WhatsAppSendResult> {
   try {
-    const res = await fetch("/api/whatsapp/send-text", {
+    const res = await authFetch("/api/whatsapp/send-text", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone, message })
@@ -152,7 +153,7 @@ export async function sendInvoiceViaWhatsApp(
   invoiceNo?: string
 ): Promise<boolean> {
   try {
-    const res = await fetch("/api/whatsapp/send-invoice", {
+    const res = await authFetch("/api/whatsapp/send-invoice", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
