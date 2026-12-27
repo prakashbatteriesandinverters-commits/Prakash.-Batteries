@@ -1287,15 +1287,40 @@ async function ensureOpenWaProcess(): Promise<boolean> {
   console.log(`[OpenWA] Auto-starting WhatsApp Gateway on port ${process.env.OPENWA_PORT || "2785"}...`);
   try {
     const openWaPort = process.env.OPENWA_PORT || "2785";
+    const isProd = process.env.NODE_ENV === "production";
+    const openWaEngine = process.env.OPENWA_ENGINE_TYPE || (isProd ? "baileys" : "");
+    const openWaEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      PORT: openWaPort,
+      API_PORT: openWaPort,
+      DATABASE_TYPE: process.env.OPENWA_DATABASE_TYPE || "sqlite",
+      DATABASE_NAME: process.env.OPENWA_DATABASE_NAME || "./data/openwa.sqlite",
+      DATABASE_SYNCHRONIZE: "true",
+      DATABASE_LOGGING: "false",
+      AUTO_START_SESSIONS: "true",
+      REDIS_ENABLED: "false",
+      REDIS_BUILTIN: "false",
+      QUEUE_ENABLED: "false",
+      CACHE_ENABLED: "false",
+      POSTGRES_BUILTIN: "false",
+      MINIO_BUILTIN: "false",
+      STORAGE_TYPE: "local",
+      STORAGE_LOCAL_PATH: "./data/media",
+      BAILEYS_AUTH_DIR: "./data/baileys",
+      BAILEYS_SYNC_FULL_HISTORY: "false",
+    };
+    if (openWaEngine) {
+      openWaEnv.ENGINE_TYPE = openWaEngine;
+    }
+    if (process.env.OPENWA_API_KEY) {
+      openWaEnv.API_MASTER_KEY = process.env.OPENWA_API_KEY;
+    }
+
     openWaProcess = spawn(process.execPath, ["dist/main.js"], {
       cwd: openWaDir,
       stdio: "pipe",
       shell: false,
-      env: {
-        ...process.env,
-        PORT: openWaPort,
-        API_PORT: openWaPort,
-      },
+      env: openWaEnv,
     });
 
     openWaProcess.stdout?.on("data", (data) => {
