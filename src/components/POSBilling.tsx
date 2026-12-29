@@ -807,12 +807,12 @@ export default function POSBilling({
   ).sort();
 
   return (
-    <div className="grid grid-cols-1 gap-6 max-w-4xl mx-auto h-[calc(100vh-10rem)]">
+    <div className="grid grid-cols-1 gap-4 sm:gap-6 max-w-4xl mx-auto min-h-[calc(100dvh-7rem)] md:h-[calc(100vh-10rem)]">
       
       {/* --------------------- STEP 1: CUSTOMER FORM --------------------- */}
       {step === "customer" && (
-        <div className="h-full flex flex-col bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="px-7 py-5 flex items-center justify-between border-b border-slate-100 bg-slate-50/50">
+        <div className="h-full flex flex-col bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="px-4 sm:px-7 py-4 sm:py-5 flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/50">
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
               <div className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-sm"></div>
               Step 1: {initialInvoice ? "Edit Customer Details" : "Customer Details"}
@@ -846,7 +846,7 @@ export default function POSBilling({
             </div>
           </div>
           
-          <div className="flex-1 overflow-y-scroll p-8">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-8">
             <form onSubmit={handleCustomerSubmit} className="space-y-6 max-w-2xl mx-auto">
               
               {/* Customer Type */}
@@ -870,8 +870,8 @@ export default function POSBilling({
                 </div>
               </div>
 
-              <div className="flex gap-4">
-                <div className="w-1/3">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="w-full sm:w-1/3">
                   <label className="text-[10px] font-bold text-slate-500 block uppercase tracking-wider mb-2">Salutation</label>
                   <select
                     value={customerFormData.salutation}
@@ -1272,7 +1272,7 @@ export default function POSBilling({
             </button>
           </div>
           
-          <div className="flex-1 overflow-y-scroll p-8">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-8">
             <div className="max-w-2xl mx-auto space-y-8">
               
               {/* Document Details & Shop Branch */}
@@ -1344,7 +1344,7 @@ export default function POSBilling({
                   </button>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-[10px] font-bold text-slate-500 block uppercase tracking-wider mb-2">Brand</label>
                     <select
@@ -1556,7 +1556,7 @@ export default function POSBilling({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                     {/* Payment Type */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 block uppercase tracking-wider mb-2">Payment Type</label>

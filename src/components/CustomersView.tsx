@@ -895,7 +895,7 @@ export default function CustomersView({
                 {/* Profile Information Block */}
                 <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-5 space-y-4">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block border-b border-slate-200 pb-2">Profile Information</span>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4 text-sm">
                     <div>
                       <span className="text-[10px] text-slate-400 font-bold block mb-1 uppercase">Primary Phone</span>
                       <span className="font-semibold text-slate-800 flex items-center gap-1.5">

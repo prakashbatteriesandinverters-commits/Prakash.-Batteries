@@ -236,14 +236,14 @@ export default function InvoiceList({ invoices, customers, businessProfile, onCr
   };
 
   return (
-    <div className="h-full flex flex-col space-y-6">
+    <div className="h-full flex flex-col space-y-4 md:space-y-6">
       {/* Top Action Bar */}
-      <div className="flex justify-between items-center gap-4 print:hidden">
-        <div className="flex items-center gap-3 flex-1 flex-wrap">
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 print:hidden">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
           <select 
             value={filterType}
             onChange={(e) => setFilterType(e.target.value as 'All' | 'Invoice' | 'Quotation')}
-            className="px-4 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm"
+            className="w-full sm:w-auto px-3 sm:px-4 py-2.5 bg-white border border-slate-200 rounded-full text-xs sm:text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm"
           >
             <option value="All">All Documents</option>
             <option value="Invoice">Invoices</option>
@@ -253,53 +253,53 @@ export default function InvoiceList({ invoices, customers, businessProfile, onCr
           <select 
             value={filterBranch}
             onChange={(e) => setFilterBranch(e.target.value as 'All' | 'Branch 1' | 'Branch 2')}
-            className="px-4 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm"
+            className="w-full sm:w-auto px-3 sm:px-4 py-2.5 bg-white border border-slate-200 rounded-full text-xs sm:text-sm font-medium focus:outline-none focus:border-blue-500 shadow-sm"
           >
             <option value="All">All Branches</option>
             <option value="Branch 1">Branch 1</option>
             <option value="Branch 2">Branch 2</option>
           </select>
 
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <div className="relative col-span-2 sm:col-span-1 w-full sm:max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
               placeholder="Search by number, customer, branch..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all shadow-sm"
+              className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-full text-xs sm:text-sm font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all shadow-sm"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3 shrink-0">
           {onCreateQuotation && (
             <button
               onClick={onCreateQuotation}
-              className="flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-all shadow-sm"
+              className="flex items-center justify-center gap-1.5 sm:gap-2 bg-slate-800 hover:bg-slate-900 text-white px-4 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm whitespace-nowrap transition-all shadow-sm cursor-pointer"
             >
-              <Plus size={18} />
-              Create Quotation
+              <Plus size={16} />
+              <span>Create Quotation</span>
             </button>
           )}
           <button
             onClick={onCreateInvoice}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-all shadow-sm"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm whitespace-nowrap transition-all shadow-sm cursor-pointer"
           >
-            <Plus size={18} />
-            Create Invoice
+            <Plus size={16} />
+            <span>Create Invoice</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-1 gap-6 min-h-0 print:block print:w-full print:h-auto print:overflow-visible">
-        {/* Left Column: Invoices List */}
-        <div className="w-[380px] flex flex-col bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex-shrink-0 print:hidden">
-          <div className="p-5 border-b border-slate-100">
+      <div className="flex flex-col md:flex-row flex-1 gap-4 md:gap-6 min-h-0 print:block print:w-full print:h-auto print:overflow-visible">
+        {/* Left Column: Invoices List (full width on mobile when no invoice selected) */}
+        <div className={`${selectedInvoice ? 'hidden md:flex' : 'flex'} w-full md:w-[320px] lg:w-[380px] flex-col bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden md:flex-shrink-0 print:hidden`}>
+          <div className="p-4 md:p-5 border-b border-slate-100">
             <h3 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest">Invoices List ({filteredInvoices.length})</h3>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
             {filteredInvoices.map((inv) => {
               const isSelected = selectedInvoice?.id === inv.id;
               return (
@@ -312,18 +312,18 @@ export default function InvoiceList({ invoices, customers, businessProfile, onCr
                       : 'border-slate-100 bg-white hover:border-slate-200 hover:shadow-sm'
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex justify-between items-start gap-2 mb-2">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <span className="font-bold text-slate-800 text-sm tracking-tight">{inv.invoiceNo}</span>
                       <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
                         {inv.shopBranch || "Branch 1"}
                       </span>
                     </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusColor(inv.paymentStatus)}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${getStatusColor(inv.paymentStatus)}`}>
                       {inv.paymentStatus}
                     </span>
                   </div>
-                  <div className="text-sm font-semibold text-slate-500 mb-4 truncate">
+                  <div className="text-sm font-semibold text-slate-500 mb-3 truncate">
                     {inv.customerName}
                   </div>
                   <div className="flex justify-between items-end">
@@ -339,17 +339,26 @@ export default function InvoiceList({ invoices, customers, businessProfile, onCr
             })}
             
             {filteredInvoices.length === 0 && (
-              <div className="text-center p-8 text-slate-400 text-sm font-medium">
+              <div className="text-center py-10 px-4 text-slate-400 text-sm font-medium">
                 No invoices found.
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Document Preview */}
-        <div className="flex-1 flex flex-col bg-slate-50 border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative print:border-none print:shadow-none print:bg-white print:overflow-visible print:block print:w-full print:h-auto">
+        {/* Right Column: Document Preview (full width on mobile when selected, hidden on mobile when empty) */}
+        <div className={`${selectedInvoice ? 'flex' : 'hidden md:flex'} flex-1 flex-col bg-slate-50 border border-slate-200 rounded-2xl shadow-sm overflow-hidden relative min-w-0 print:border-none print:shadow-none print:bg-white print:overflow-visible print:block print:w-full print:h-auto`}>
           {selectedInvoice ? (
-            <div className="absolute inset-0 overflow-y-auto print:static print:overflow-visible print:block print:w-full print:h-auto">
+            <div className="flex flex-col md:absolute md:inset-0 overflow-y-auto overflow-x-auto print:static print:overflow-visible print:block print:w-full print:h-auto">
+              <div className="md:hidden px-3 py-2.5 bg-white border-b border-slate-200 flex items-center shrink-0 print:hidden">
+                <button
+                  onClick={() => setSelectedInvoice(null)}
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600 cursor-pointer"
+                >
+                  <ArrowLeft size={15} />
+                  <span>Back to Invoices List</span>
+                </button>
+              </div>
               <InvoicePrintTemplate 
                 invoice={selectedInvoice} 
                 customer={selectedCustomer || undefined}
@@ -372,7 +381,7 @@ export default function InvoiceList({ invoices, customers, businessProfile, onCr
               />
             </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-slate-400 bg-white">
+            <div className="h-full flex flex-col items-center justify-center text-slate-400 bg-white p-6 text-center">
               <p className="font-medium">Select an invoice to preview the receipt.</p>
             </div>
           )}

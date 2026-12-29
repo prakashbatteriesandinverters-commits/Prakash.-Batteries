@@ -369,7 +369,7 @@ export default function AccountingManager({
             {/* Settlement form */}
             <form onSubmit={handleSettleCustomer} className="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-100/50 space-y-3 text-xs">
               <div className="text-[10px] uppercase font-mono font-bold text-emerald-800">Clear Customer Outstanding</div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select
                   value={settleCustId}
                   onChange={(e) => setSettleCustId(e.target.value)}
@@ -422,7 +422,7 @@ export default function AccountingManager({
             {/* Vendor Settlement Form */}
             <form onSubmit={handleSettleVendor} className="p-3.5 bg-slate-100 rounded-xl border space-y-3 text-xs">
               <div className="text-[10px] uppercase font-mono font-bold text-slate-700">Clear Vendor Procurement Outstanding</div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select
                   value={settleVenId}
                   onChange={(e) => setSettleVenId(e.target.value)}
